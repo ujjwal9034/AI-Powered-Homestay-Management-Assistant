@@ -6,70 +6,91 @@
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 
 let genAI = null;
-const MODEL_NAME = 'gemini-flash-latest';
-const FALLBACK_MODEL = 'gemini-2.0-flash';
+const MODEL_NAME = 'gemini-3.5-flash-lite';
+const FALLBACK_MODEL = 'gemini-flash-lite-latest';
+const MODEL_CHAIN = [MODEL_NAME, FALLBACK_MODEL, 'gemini-3.1-flash-lite'];
 
 // Initialize genAI client if API key exists
-if (process.env.GEMINI_API_KEY) {
-  genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+const apiKey = process.env.GEMINI_API_KEY?.trim();
+if (apiKey) {
+  genAI = new GoogleGenerativeAI(apiKey);
   console.log('✅ Gemini AI service initialized (model:', MODEL_NAME, ')');
 } else {
   console.log('⚠️ Gemini AI service not configured: GEMINI_API_KEY missing in .env');
 }
 
 /**
- * Retry a Gemini API call with fast failure on quota errors.
- * Only retries on 503 (server overload). 429 (quota) errors fail fast.
- * @param {Function} fn - Async function to retry
- * @param {number} maxRetries - Maximum retry attempts (default: 1)
- * @returns {Promise<any>} Result of fn()
+ * Determine whether an error warrants trying the next fallback model.
  */
-const withRetry = async (fn, maxRetries = 1) => {
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    try {
-      return await fn();
-    } catch (error) {
-      const is503 = error.message && error.message.includes('503');
-      const is429 = error.message && error.message.includes('429');
-      // Only retry on 503 (transient server error), not on 429 (quota — pointless to retry quickly)
-      if (is503 && attempt < maxRetries) {
-        const delayMs = (attempt + 1) * 1000; // 1s, 2s
-        console.log(`[Gemini AI] Server overload (503), retrying in ${delayMs}ms...`);
-        await new Promise((resolve) => setTimeout(resolve, delayMs));
-      } else if (is429) {
-        // Fail fast on quota errors — retrying won't help within seconds
-        throw error;
-      } else {
-        throw error;
-      }
-    }
-  }
+const shouldFallback = (error) => {
+  const msg = error?.message || '';
+  return (
+    msg.includes('429') ||
+    msg.includes('503') ||
+    msg.includes('404') ||
+    msg.includes('UNAVAILABLE') ||
+    msg.includes('NOT_FOUND') ||
+    msg.includes('high demand') ||
+    msg.includes('no longer available')
+  );
 };
 
 /**
- * Try generating content with the primary model, fall back to secondary on 429.
+ * Try generating content across the model chain, falling back on 429/503/404.
  * @param {string} prompt - The prompt text
  * @param {Object} opts - Optional: { systemInstruction }
  * @returns {Promise<string>} Generated text
  */
 const generateWithFallback = async (prompt, opts = {}) => {
-  const models = [MODEL_NAME, FALLBACK_MODEL];
-  for (const modelName of models) {
+  let lastError;
+  for (const modelName of MODEL_CHAIN) {
     try {
       const modelOpts = { model: modelName };
       if (opts.systemInstruction) modelOpts.systemInstruction = opts.systemInstruction;
       const model = genAI.getGenerativeModel(modelOpts);
-      const result = await withRetry(() => model.generateContent(prompt));
+      const result = await model.generateContent(prompt);
       return result.response.text().trim();
     } catch (error) {
-      const is429 = error.message && error.message.includes('429');
-      if (is429 && modelName !== FALLBACK_MODEL) {
-        console.log(`[Gemini AI] Primary model (${modelName}) rate-limited, trying fallback (${FALLBACK_MODEL})...`);
+      lastError = error;
+      if (shouldFallback(error) && modelName !== MODEL_CHAIN[MODEL_CHAIN.length - 1]) {
+        console.log(`[Gemini AI] Model (${modelName}) unavailable (${error.message}), trying fallback...`);
         continue;
       }
       throw error;
     }
   }
+  throw lastError;
+};
+
+/**
+ * Try chat generation across the model chain, falling back on 429/503/404.
+ */
+const chatWithFallback = async (systemInstruction, chatHistory, userMessage) => {
+  const formattedHistory = (chatHistory || []).map((msg) => ({
+    role: msg.role === 'user' ? 'user' : 'model',
+    parts: [{ text: msg.text }],
+  }));
+
+  let lastError;
+  for (const modelName of MODEL_CHAIN) {
+    try {
+      const model = genAI.getGenerativeModel({
+        model: modelName,
+        systemInstruction,
+      });
+      const chat = model.startChat({ history: formattedHistory });
+      const result = await chat.sendMessage(userMessage);
+      return result.response.text().trim();
+    } catch (error) {
+      lastError = error;
+      if (shouldFallback(error) && modelName !== MODEL_CHAIN[MODEL_CHAIN.length - 1]) {
+        console.log(`[Gemini AI] Model (${modelName}) unavailable for chat, trying fallback...`);
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw lastError;
 };
 
 
@@ -124,16 +145,12 @@ const generateTouristChatResponse = async (homestay, chatHistory, userMessage) =
     return 'Gemini AI key is not configured. Please add GEMINI_API_KEY to your backend .env file.';
   }
 
-  const models = [MODEL_NAME, FALLBACK_MODEL];
-  let lastError = null;
+  try {
+    const reviewsText = homestay.reviews && homestay.reviews.length > 0
+      ? homestay.reviews.slice(0, 5).map((r) => `- Guest: "${r.text}" (Rating: ${r.rating}/5)`).join('\n')
+      : 'No reviews submitted yet.';
 
-  for (const modelName of models) {
-    try {
-      const reviewsText = homestay.reviews && homestay.reviews.length > 0
-        ? homestay.reviews.slice(0, 5).map((r) => `- Guest: "${r.text}" (Rating: ${r.rating}/5)`).join('\n')
-        : 'No reviews submitted yet.';
-
-      const systemInstruction = `You are "StayWise AI Assistant", a friendly, warm, and highly knowledgeable local concierge for the homestay "${homestay.name}" located in "${homestay.location}".
+    const systemInstruction = `You are "StayWise AI Assistant", a friendly, warm, and highly knowledgeable local concierge for the homestay "${homestay.name}" located in "${homestay.location}".
 Your goal is to answer questions for potential guests browsing this property.
 
 Property Details:
@@ -156,35 +173,11 @@ Strict guidelines:
 5. Answer questions in the same language they are asked (default to English).
 6. Do NOT include any meta-talk or introductory greetings unless the guest is saying hello.`;
 
-      const model = genAI.getGenerativeModel({ 
-        model: modelName,
-        systemInstruction: systemInstruction,
-      });
-
-      const formattedHistory = (chatHistory || []).map((msg) => ({
-        role: msg.role === 'user' ? 'user' : 'model',
-        parts: [{ text: msg.text }],
-      }));
-
-      const chat = model.startChat({
-        history: formattedHistory,
-      });
-
-      const result = await withRetry(() => chat.sendMessage(userMessage));
-      return result.response.text().trim();
-    } catch (error) {
-      lastError = error;
-      const is429 = error.message && error.message.includes('429');
-      if (is429 && modelName !== FALLBACK_MODEL) {
-        console.log(`[Gemini AI] Primary model (${modelName}) rate-limited for chat, trying fallback (${FALLBACK_MODEL})...`);
-        continue;
-      }
-      break;
-    }
+    return await chatWithFallback(systemInstruction, chatHistory, userMessage);
+  } catch (error) {
+    console.error('[Gemini AI] Chat generation failed:', error.message);
+    return 'Sorry, I am having trouble connecting to my local guide services right now.';
   }
-
-  console.error('[Gemini AI] Chat generation failed:', lastError.message);
-  return 'Sorry, I am having trouble connecting to my local guide services right now.';
 };
 
 /**
@@ -199,12 +192,8 @@ const generateGeneralChatResponse = async (chatHistory, userMessage) => {
     return 'Gemini AI key is not configured. Please add GEMINI_API_KEY to your backend .env file.';
   }
 
-  const models = [MODEL_NAME, FALLBACK_MODEL];
-  let lastError = null;
-
-  for (const modelName of models) {
-    try {
-      const systemInstruction = `You are "StayWise Global AI Concierge", a warm, helpful, and highly knowledgeable travel concierge assistant.
+  try {
+    const systemInstruction = `You are "StayWise Global AI Concierge", a warm, helpful, and highly knowledgeable travel concierge assistant.
 Your goal is to answer travel planning, tourism, transit, dining, and stay recommendations questions for travelers exploring India.
 
 Strict guidelines:
@@ -214,35 +203,11 @@ Strict guidelines:
 4. Keep answers concise, helpful, and under 4-5 sentences.
 5. Answer questions in the same language they are asked (default to English).`;
 
-      const model = genAI.getGenerativeModel({ 
-        model: modelName,
-        systemInstruction: systemInstruction,
-      });
-
-      const formattedHistory = (chatHistory || []).map((msg) => ({
-        role: msg.role === 'user' ? 'user' : 'model',
-        parts: [{ text: msg.text }],
-      }));
-
-      const chat = model.startChat({
-        history: formattedHistory,
-      });
-
-      const result = await withRetry(() => chat.sendMessage(userMessage));
-      return result.response.text().trim();
-    } catch (error) {
-      lastError = error;
-      const is429 = error.message && error.message.includes('429');
-      if (is429 && modelName !== FALLBACK_MODEL) {
-        console.log(`[Gemini AI] Primary model (${modelName}) rate-limited for general chat, trying fallback (${FALLBACK_MODEL})...`);
-        continue;
-      }
-      break;
-    }
+    return await chatWithFallback(systemInstruction, chatHistory, userMessage);
+  } catch (error) {
+    console.error('[Gemini AI] General chat generation failed:', error.message);
+    return 'Sorry, I am having trouble connecting to StayWise concierge services right now.';
   }
-
-  console.error('[Gemini AI] General chat generation failed:', lastError.message);
-  return 'Sorry, I am having trouble connecting to StayWise concierge services right now.';
 };
 
 /**
