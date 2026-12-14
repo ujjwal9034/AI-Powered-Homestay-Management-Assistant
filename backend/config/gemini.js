@@ -31,9 +31,13 @@ const shouldFallback = (error) => {
     msg.includes('UNAVAILABLE') ||
     msg.includes('NOT_FOUND') ||
     msg.includes('high demand') ||
-    msg.includes('no longer available')
+    msg.includes('no longer available') ||
+    msg.includes('aborted') ||
+    msg.includes('timeout')
   );
 };
+
+const REQUEST_TIMEOUT_MS = 8500;
 
 /**
  * Try generating content across the model chain, falling back on 429/503/404.
@@ -47,7 +51,7 @@ const generateWithFallback = async (prompt, opts = {}) => {
     try {
       const modelOpts = { model: modelName };
       if (opts.systemInstruction) modelOpts.systemInstruction = opts.systemInstruction;
-      const model = genAI.getGenerativeModel(modelOpts);
+      const model = genAI.getGenerativeModel(modelOpts, { timeout: REQUEST_TIMEOUT_MS });
       const result = await model.generateContent(prompt);
       return result.response.text().trim();
     } catch (error) {
@@ -77,7 +81,7 @@ const chatWithFallback = async (systemInstruction, chatHistory, userMessage) => 
       const model = genAI.getGenerativeModel({
         model: modelName,
         systemInstruction,
-      });
+      }, { timeout: REQUEST_TIMEOUT_MS });
       const chat = model.startChat({ history: formattedHistory });
       const result = await chat.sendMessage(userMessage);
       return result.response.text().trim();
