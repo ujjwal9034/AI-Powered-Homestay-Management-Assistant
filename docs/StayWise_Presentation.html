@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StayWise — AI-Powered Homestay Management Assistant | Final Evaluation</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0a0f;--surface:#12121a;--surface-2:#1a1a28;--surface-3:#222236;
+  --text:#e8e8f0;--text-muted:#8888a0;--text-dim:#55556a;
+  --accent:#6c63ff;--accent-2:#a78bfa;--accent-glow:rgba(108,99,255,.15);
+  --green:#34d399;--coral:#f87171;--amber:#fbbf24;--cyan:#22d3ee;
+  --radius:16px;--radius-sm:10px;
+}
+html{scroll-behavior:smooth;scroll-snap-type:y mandatory}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden;-webkit-font-smoothing:antialiased}
+
+/* ─── Slide Container ─── */
+.slide{min-height:100vh;scroll-snap-align:start;display:flex;align-items:center;justify-content:center;position:relative;padding:60px 80px;overflow:hidden}
+.slide::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 60% 50% at 50% 0%,var(--accent-glow),transparent);pointer-events:none;z-index:0}
+.slide-inner{position:relative;z-index:1;width:100%;max-width:1200px}
+
+/* ─── Navigation ─── */
+.nav{position:fixed;right:24px;top:50%;transform:translateY(-50%);z-index:999;display:flex;flex-direction:column;gap:8px}
+.nav a{width:10px;height:10px;border-radius:50%;background:var(--text-dim);transition:.3s;display:block}
+.nav a:hover,.nav a.active{background:var(--accent);box-shadow:0 0 12px var(--accent)}
+
+/* ─── Slide Counter ─── */
+.slide-num{position:absolute;bottom:30px;right:40px;font-size:13px;color:var(--text-dim);font-family:'JetBrains Mono',monospace;letter-spacing:2px}
+
+/* ─── Typography ─── */
+.badge{display:inline-flex;align-items:center;gap:6px;padding:6px 16px;border-radius:100px;background:var(--accent-glow);border:1px solid rgba(108,99,255,.25);color:var(--accent-2);font-size:11px;font-weight:700;letter-spacing:2.5px;text-transform:uppercase;margin-bottom:20px}
+h1{font-size:clamp(36px,5vw,56px);font-weight:900;letter-spacing:-1.5px;line-height:1.1;margin-bottom:16px}
+h1 span{background:linear-gradient(135deg,var(--accent),var(--accent-2),var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+h2{font-size:clamp(28px,3.5vw,40px);font-weight:800;letter-spacing:-1px;line-height:1.15;margin-bottom:12px}
+h3{font-size:18px;font-weight:700;margin-bottom:8px}
+.subtitle{font-size:17px;color:var(--text-muted);line-height:1.7;max-width:560px}
+
+/* ─── Cards ─── */
+.card{background:var(--surface);border:1px solid rgba(255,255,255,.06);border-radius:var(--radius);padding:32px;transition:.3s}
+.card:hover{border-color:rgba(108,99,255,.2);transform:translateY(-2px)}
+.card-grid{display:grid;gap:20px}
+.card-grid-2{grid-template-columns:repeat(2,1fr)}
+.card-grid-3{grid-template-columns:repeat(3,1fr)}
+.card-grid-4{grid-template-columns:repeat(4,1fr)}
+
+/* ─── Icon Boxes ─── */
+.icon-box{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;margin-bottom:16px;flex-shrink:0}
+.icon-box.purple{background:rgba(108,99,255,.12);color:var(--accent)}
+.icon-box.green{background:rgba(52,211,153,.12);color:var(--green)}
+.icon-box.coral{background:rgba(248,113,113,.12);color:var(--coral)}
+.icon-box.amber{background:rgba(251,191,36,.12);color:var(--amber)}
+.icon-box.cyan{background:rgba(34,211,238,.12);color:var(--cyan)}
+
+/* ─── Screenshot Frame ─── */
+.screenshot{border-radius:var(--radius);overflow:hidden;border:1px solid rgba(255,255,255,.08);box-shadow:0 20px 60px rgba(0,0,0,.5);position:relative}
+.screenshot img{width:100%;display:block}
+.screenshot::after{content:'';position:absolute;inset:0;border-radius:var(--radius);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+
+/* ─── Split layout ─── */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:50px;align-items:center}
+.split.reverse{direction:rtl}.split.reverse>*{direction:ltr}
+
+/* ─── Tags ─── */
+.tag{display:inline-flex;padding:4px 12px;border-radius:100px;font-size:11px;font-weight:600;letter-spacing:.5px;border:1px solid rgba(255,255,255,.08);color:var(--text-muted);margin:3px}
+.tag.filled{background:var(--accent-glow);border-color:rgba(108,99,255,.2);color:var(--accent-2)}
+
+/* ─── Code block ─── */
+.code-block{background:var(--surface);border:1px solid rgba(255,255,255,.06);border-radius:var(--radius-sm);padding:20px 24px;font-family:'JetBrains Mono',monospace;font-size:12.5px;line-height:1.8;color:var(--text-muted);overflow-x:auto;white-space:pre}
+.code-block .method{color:var(--green);font-weight:600}
+.code-block .path{color:var(--accent-2)}
+.code-block .desc{color:var(--text-dim)}
+
+/* ─── Flow diagram ─── */
+.flow{display:flex;align-items:center;gap:0;flex-wrap:wrap;justify-content:center;margin-top:24px}
+.flow-item{background:var(--surface-2);border:1px solid rgba(255,255,255,.06);border-radius:var(--radius-sm);padding:16px 24px;text-align:center;min-width:140px}
+.flow-item .flow-icon{font-size:28px;margin-bottom:8px}
+.flow-item .flow-label{font-size:12px;font-weight:600;color:var(--text)}
+.flow-item .flow-sub{font-size:10px;color:var(--text-dim);margin-top:3px}
+.flow-arrow{color:var(--accent);font-size:20px;padding:0 8px;flex-shrink:0}
+
+/* ─── Links Section ─── */
+.link-row{display:flex;gap:16px;flex-wrap:wrap;margin-top:24px}
+.link-btn{display:inline-flex;align-items:center;gap:8px;padding:12px 24px;border-radius:var(--radius-sm);font-size:13px;font-weight:600;text-decoration:none;transition:.3s;border:1px solid rgba(255,255,255,.1)}
+.link-btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.link-btn.primary:hover{background:#5b54e0;transform:translateY(-1px)}
+.link-btn.outline{color:var(--text-muted)}
+.link-btn.outline:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ─── Thank You Card ─── */
+.thankyou-card{text-align:center;padding:80px 40px;background:linear-gradient(135deg,var(--surface),var(--surface-2));border:1px solid rgba(108,99,255,.15);border-radius:24px;box-shadow:0 0 80px rgba(108,99,255,.08)}
+.thankyou-card h1{font-size:clamp(40px,5vw,64px)}
+
+/* ─── Responsive ─── */
+@media(max-width:900px){
+  .slide{padding:40px 24px}
+  .split{grid-template-columns:1fr;gap:30px}
+  .card-grid-2,.card-grid-3,.card-grid-4{grid-template-columns:1fr}
+  .flow{flex-direction:column}.flow-arrow{transform:rotate(90deg)}
+}
+
+/* ─── Table ─── */
+.schema-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:16px}
+.schema-table th{text-align:left;padding:10px 16px;background:var(--surface-2);color:var(--accent-2);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid rgba(255,255,255,.06)}
+.schema-table td{padding:10px 16px;border-bottom:1px solid rgba(255,255,255,.04);color:var(--text-muted)}
+.schema-table tr:hover td{background:rgba(108,99,255,.03)}
+
+/* ─── List ─── */
+.feature-list{list-style:none;display:flex;flex-direction:column;gap:10px;margin-top:16px}
+.feature-list li{display:flex;align-items:flex-start;gap:10px;font-size:14px;color:var(--text-muted);line-height:1.5}
+.feature-list li::before{content:'✦';color:var(--accent);font-size:12px;margin-top:2px;flex-shrink:0}
+
+/* ─── Animations ─── */
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.float{animation:float 4s ease-in-out infinite}
+
+/* ─── Slide separator ─── */
+.slide+.slide{border-top:1px solid rgba(255,255,255,.03)}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- SLIDE 1 — Title -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<section class="slide" id="s1">
+  <div class="slide-inner">
+    <div class="split">
+      <div>
+        <div class="badge">🏠 Final Evaluation Presentation</div>
+        <h1><span>StayWise</span></h1>
+        <h1 style="font-size:clamp(24px,3vw,36px);color:var(--text-muted);font-weight:600;margin-bottom:24px">AI-Powered Homestay Management Assistant</h1>
+        <p class="subtitle">A full-stack platform that helps homestay owners manage guest reviews, customer queries, and tourist assistance — powered by Google Gemini AI.</p>
+        <div style="margin-top:32px;display:flex;gap:12px;flex-wrap:wrap">
+          <span class="tag filled">React 19</span>
+          <span class="tag filled">Node.js</span>
+          <span class="tag filled">MongoDB Atlas</span>
+          <span class="tag filled">Gemini AI</span>
+          <span class="tag filled">Vercel</span>
+        </div>
+        <div style="margin-top:32px">
+          <p style="font-size:14px;color:var(--text-dim)">Developed by</p>
+          <p style="font-size:18px;font-weight:700;color:var(--text);margin-top:4px">Ujjwal Pratap Singh</p>
+          <p style="font-size:13px;color:var(--text-dim);margin-top:2px">TBI-26101231</p>
+        </div>
+      </div>
+      <div class="screenshot float" style="border-radius:20px">
+        <img src="ppt_assets/homepage.png" alt="StayWise Homepage">
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">01 / 10</div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- SLIDE 2 — Problem & Solution -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<section class="slide" id="s2">
+  <div class="slide-inner">
+    <div class="badge">💡 Problem & Solution</div>
+    <h2>Why StayWise?</h2>
+    <p class="subtitle" style="margin-bottom:40px">Homestay owners face repetitive operational challenges that consume hours daily.</p>
+    <div class="card-grid card-grid-3">
+      <div class="card">
+        <div class="icon-box coral">🔥</div>
+        <h3>The Problem</h3>
+        <ul class="feature-list">
+          <li>Manual management of reviews and guest queries</li>
+          <li>Repetitive travel/tourism questions from guests</li>
+          <li>No centralized dashboard for reservations</li>
+          <li>Time-consuming pricing and seasonal adjustments</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="icon-box green">✅</div>
+        <h3>Our Solution</h3>
+        <ul class="feature-list">
+          <li>AI-powered review sentiment analysis</li>
+          <li>Gemini AI Concierge for instant guest help</li>
+          <li>Unified owner dashboard with analytics</li>
+          <li>Smart booking with escrow payment flows</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="icon-box purple">🎯</div>
+        <h3>Key Differentiators</h3>
+        <ul class="feature-list">
+          <li>Multi-role system (Guest, Owner, Admin)</li>
+          <li>Google OAuth + 2FA password recovery</li>
+          <li>Real-time onboarding role selector</li>
+          <li>Welcome emails & audit logging</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">02 / 10</div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- SLIDE 3 — Tech Stack -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<section class="slide" id="s3">
+  <div class="slide-inner">
+    <div class="badge">⚙️ Technology Stack</div>
+    <h2>Built with Modern Technologies</h2>
+    <p class="subtitle" style="margin-bottom:40px">Production-grade MERN stack with AI integration and cloud deployment.</p>
+    <div class="card-grid card-grid-4">
+      <div class="card" style="text-align:center">
+        <div class="icon-box cyan" style="margin:0 auto 16px">⚛️</div>
+        <h3>Frontend</h3>
+        <p style="font-size:12px;color:var(--text-dim);line-height:1.6;margin-top:8px">React 19 + Vite<br>Tailwind CSS<br>Lucide Icons<br>React Router v7</p>
+      </div>
+      <div class="card" style="text-align:center">
+        <div class="icon-box green" style="margin:0 auto 16px">🟢</div>
+        <h3>Backend</h3>
+        <p style="font-size:12px;color:var(--text-dim);line-height:1.6;margin-top:8px">Node.js + Express<br>Mongoose ODM<br>Passport.js OAuth<br>JWT + bcrypt</p>
+      </div>
+      <div class="card" style="text-align:center">
+        <div class="icon-box amber" style="margin:0 auto 16px">🗄️</div>
+        <h3>Database</h3>
+        <p style="font-size:12px;color:var(--text-dim);line-height:1.6;margin-top:8px">MongoDB Atlas<br>6 Collections<br>Mongoose Schema<br>Cloud Hosted</p>
+      </div>
+      <div class="card" style="text-align:center">
+        <div class="icon-box purple" style="margin:0 auto 16px">🤖</div>
+        <h3>AI & Cloud</h3>
+        <p style="font-size:12px;color:var(--text-dim);line-height:1.6;margin-top:8px">Google Gemini AI<br>Vercel Serverless<br>Render Web Service<br>Nodemailer SMTP</p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">03 / 10</div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- SLIDE 4 — Features Overview -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<section class="slide" id="s4">
+  <div class="slide-inner">
+    <div class="badge">🚀 Core Features</div>
+    <h2>Feature Highlights</h2>
+    <p class="subtitle" style="margin-bottom:40px">A comprehensive set of features built across 10 weeks of development.</p>
+    <div class="card-grid card-grid-2">
+      <div class="card" style="display:flex;gap:16px;align-items:flex-start">
+        <div class="icon-box purple">🔐</div>
+        <div><h3>Authentication & Security</h3><p style="font-size:13px;color:var(--text-dim);line-height:1.6">JWT + Google OAuth, 2FA OTP password recovery, welcome emails, role-based onboarding selector, bcrypt hashing, rate limiting, and input sanitization.</p></div>
+      </div>
+      <div class="card" style="display:flex;gap:16px;align-items:flex-start">
+        <div class="icon-box green">🏡</div>
+        <div><h3>Property Management</h3><p style="font-size:13px;color:var(--text-dim);line-height:1.6">Full CRUD for homestay listings with image uploads (Cloudinary), amenities tagging, pricing, availability controls, and owner KYC verification.</p></div>
+      </div>
+      <div class="card" style="display:flex;gap:16px;align-items:flex-start">
+        <div class="icon-box amber">📅</div>
+        <div><h3>Booking & Payments</h3><p style="font-size:13px;color:var(--text-dim);line-height:1.6">Full/deposit payment options, escrow protection, coupon system, payment receipts, booking approval/rejection, and cancellation flows.</p></div>
+      </div>
+      <div class="card" style="display:flex;gap:16px;align-items:flex-start">
+        <div class="icon-box cyan">🤖</div>
+        <div><h3>AI Concierge (Gemini)</h3><p style="font-size:13px;color:var(--text-dim);line-height:1.6">Context-aware travel assistant, AI-powered review summaries, smart reply suggestions, and homestay-specific chatbot with multi-turn conversations.</p></div>
+      </div>
+      <div class="card" style="display:flex;gap:16px;align-items:flex-start">
+        <div class="icon-box coral">⭐</div>
+        <div><h3>Reviews & Ratings</h3><p style="font-size:13px;color:var(--text-dim);line-height:1.6">Guest reviews with star ratings, owner reply system, review moderation, sentiment tracking, and real-time rating aggregation on property listings.</p></div>
+      </div>
+      <div class="card" style="display:flex;gap:16px;align-items:flex-start">
+        <div class="icon-box purple">📊</div>
+        <div><h3>Analytics Dashboard</h3><p style="font-size:13px;color:var(--text-dim);line-height:1.6">Revenue trend charts (SVG Bezier curves), occupancy stats, booking filters, guest reservation management, and admin platform metrics.</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">04 / 10</div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- SLIDE 5 — UI Screenshots -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<section class="slide" id="s5">
+  <div class="slide-inner">
+    <div class="badge">🎨 User Interface</div>
+    <h2>Application Screenshots</h2>
+    <p class="subtitle" style="margin-bottom:40px">Clean, responsive UI built with Tailwind CSS and modern design patterns.</p>
+    <div class="card-grid card-grid-2" style="gap:24px">
+      <div>
+        <div class="screenshot"><img src="ppt_assets/hero.png" alt="Homepage Hero"></div>
+        <p style="text-align:center;font-size:12px;color:var(--text-dim);margin-top:12px">Homepage — Hero Section</p>
+      </div>
+      <div>
+        <div class="screenshot"><img src="ppt_assets/explore.png" alt="Explore Homestays"></div>
+        <p style="text-align:center;font-size:12px;color:var(--text-dim);margin-top:12px">Explore — Browse Homestays</p>
+      </div>
+      <div>
+        <div class="screenshot"><img src="ppt_assets/login.png" alt="Login Page"></div>
+        <p style="text-align:center;font-size:12px;color:var(--text-dim);margin-top:12px">Sign In — Google OAuth + Password</p>
+      </div>
+      <div>
+        <div class="screenshot"><img src="ppt_assets/dashboard.png" alt="Owner Dashboard"></div>
+        <p style="text-align:center;font-size:12px;color:var(--text-dim);margin-top:12px">Host Dashboard — Owner View</p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">05 / 10</div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- SLIDE 6 — API Endpoints -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<section class="slide" id="s6">
+  <div class="slide-inner">
+    <div class="badge">🔌 REST API</div>
+    <h2>API Architecture</h2>
+    <p class="subtitle" style="margin-bottom:32px">RESTful API with 30+ endpoints, rate limiting, and role-based access control.</p>
+    <div class="card-grid card-grid-2" style="gap:20px">
+      <div class="code-block"><span class="method">POST</span>   <span class="path">/api/auth/register</span>      <span class="desc">— Create account</span>
+<span class="method">POST</span>   <span class="path">/api/auth/login</span>         <span class="desc">— JWT login</span>
+<span class="method">GET </span>   <span class="path">/api/auth/google</span>        <span class="desc">— Google OAuth</span>
+<span class="method">PUT </span>   <span class="path">/api/auth/onboard</span>       <span class="desc">— Role selector</span>
+<span class="method">POST</span>   <span class="path">/api/auth/forgot-password</span> <span class="desc">— 2FA OTP</span>
+<span class="method">GET </span>   <span class="path">/api/auth/me</span>            <span class="desc">— Profile data</span>
+<span class="method">PUT </span>   <span class="path">/api/auth/profile</span>       <span class="desc">— Update profile</span></div>
+      <div class="code-block"><span class="method">GET </span>   <span class="path">/api/homestays</span>          <span class="desc">— Browse all</span>
+<span class="method">POST</span>   <span class="path">/api/homestays</span>          <span class="desc">— Create listing</span>
+<span class="method">POST</span>   <span class="path">/api/bookings</span>           <span class="desc">— Book a stay</span>
+<span class="method">POST</span>   <span class="path">/api/payments/process</span>   <span class="desc">— Payment flow</span>
+<span class="method">POST</span>   <span class="path">/api/reviews</span>            <span class="desc">— Write review</span>
+<span class="method">POST</span>   <span class="path">/api/ai/concierge</span>       <span class="desc">— Gemini AI chat</span>
+<span class="method">GET </span>   <span class="path">/api/admin/stats</span>        <span class="desc">— Admin metrics</span></div>
+    </div>
+  </div>
+  <div class="slide-num">06 / 10</div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- SLIDE 7 — Database Schema -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<section class="slide" id="s7">
+  <div class="slide-inner">
+    <div class="badge">🗄️ Database Design</div>
+    <h2>MongoDB Schema Architecture</h2>
+    <p class="subtitle" style="margin-bottom:32px">6 Mongoose collections with relational references and indexing.</p>
+    <div class="card-grid card-grid-3" style="gap:16px">
+      <div class="card">
+        <h3 style="color:var(--accent-2)">👤 User</h3>
+        <table class="schema-table">
+          <tr><td>name, email, password</td></tr>
+          <tr><td>role (customer/owner/admin)</td></tr>
+          <tr><td>googleId, avatar, phone</td></tr>
+          <tr><td>needsOnboarding, ownerStatus</td></tr>
+          <tr><td>wishlist[], resetPasswordToken</td></tr>
+        </table>
+      </div>
+      <div class="card">
+        <h3 style="color:var(--green)">🏡 Homestay</h3>
+        <table class="schema-table">
+          <tr><td>name, location, description</td></tr>
+          <tr><td>pricePerNight, maxGuests</td></tr>
+          <tr><td>amenities[], image, images[]</td></tr>
+          <tr><td>owner → User (ref)</td></tr>
+          <tr><td>rating, totalReviews</td></tr>
+        </table>
+      </div>
+      <div class="card">
+        <h3 style="color:var(--amber)">📅 Booking</h3>
+        <table class="schema-table">
+          <tr><td>guest → User, homestay → Homestay</td></tr>
+          <tr><td>checkIn, checkOut, nights</td></tr>
+          <tr><td>totalPrice, paymentType</td></tr>
+          <tr><td>status, escrowStatus</td></tr>
+          <tr><td>depositPaid, remainingBalance</td></tr>
+        </table>
+      </div>
+      <div class="card">
+        <h3 style="color:var(--coral)">⭐ Review</h3>
+        <table class="schema-table">
+          <tr><td>user → User, homestay → Homestay</td></tr>
+          <tr><td>rating (1-5), text</td></tr>
+          <tr><td>ownerReply { text, date }</td></tr>
+          <tr><td>status (pending/replied)</td></tr>
+        </table>
+      </div>
+      <div class="card">
+        <h3 style="color:var(--cyan)">💬 Message</h3>
+        <table class="schema-table">
+          <tr><td>sender → User, receiver → User</td></tr>
+          <tr><td>homestay → Homestay</td></tr>
+          <tr><td>text, read (Boolean)</td></tr>
+          <tr><td>timestamps (createdAt)</td></tr>
+        </table>
+      </div>
+      <div class="card">
+        <h3 style="color:var(--accent)">🎟️ Coupon</h3>
+        <table class="schema-table">
+          <tr><td>code, discountType</td></tr>
+          <tr><td>discountValue, minBooking</td></tr>
+          <tr><td>maxUses, usedCount</td></tr>
+          <tr><td>expiresAt, isActive</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">07 / 10</div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- SLIDE 8 — Architecture & Hosting -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<section class="slide" id="s8">
+  <div class="slide-inner">
+    <div class="badge">☁️ Cloud Architecture</div>
+    <h2>Deployment & Hosting</h2>
+    <p class="subtitle" style="margin-bottom:40px">Full-stack cloud deployment with CI/CD pipeline and serverless functions.</p>
+
+    <div class="flow">
+      <div class="flow-item"><div class="flow-icon">👤</div><div class="flow-label">User</div><div class="flow-sub">Browser Request</div></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-item"><div class="flow-icon">▲</div><div class="flow-label">Vercel CDN</div><div class="flow-sub">React Frontend</div></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-item"><div class="flow-icon">⚡</div><div class="flow-label">Serverless API</div><div class="flow-sub">Express.js Functions</div></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-item"><div class="flow-icon">🍃</div><div class="flow-label">MongoDB Atlas</div><div class="flow-sub">Cloud Database</div></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-item"><div class="flow-icon">🤖</div><div class="flow-label">Gemini AI</div><div class="flow-sub">Google Cloud API</div></div>
+    </div>
+
+    <div class="card-grid card-grid-3" style="margin-top:40px;gap:16px">
+      <div class="card" style="text-align:center">
+        <div style="font-size:32px;margin-bottom:12px">▲</div>
+        <h3>Vercel</h3>
+        <p style="font-size:12px;color:var(--text-dim);line-height:1.6;margin-top:8px">Frontend hosting + Serverless Functions<br>Auto CI/CD from GitHub<br>Edge CDN distribution</p>
+      </div>
+      <div class="card" style="text-align:center">
+        <div style="font-size:32px;margin-bottom:12px">🟣</div>
+        <h3>Render</h3>
+        <p style="font-size:12px;color:var(--text-dim);line-height:1.6;margin-top:8px">Backend Web Service (Backup)<br>Persistent Node.js server<br>Auto-deploy from Git</p>
+      </div>
+      <div class="card" style="text-align:center">
+        <div style="font-size:32px;margin-bottom:12px">🍃</div>
+        <h3>MongoDB Atlas</h3>
+        <p style="font-size:12px;color:var(--text-dim);line-height:1.6;margin-top:8px">Cloud-hosted database<br>Automatic backups<br>Free M0 tier cluster</p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">08 / 10</div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- SLIDE 9 — Security & AI Features -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<section class="slide" id="s9">
+  <div class="slide-inner">
+    <div class="badge">🛡️ Security & AI</div>
+    <h2>Advanced Integrations</h2>
+    <p class="subtitle" style="margin-bottom:40px">Enterprise-grade security patterns combined with cutting-edge AI capabilities.</p>
+    <div class="card-grid card-grid-2" style="gap:20px">
+      <div class="card">
+        <h3 style="margin-bottom:20px">🔐 Security Features</h3>
+        <ul class="feature-list">
+          <li>JWT token authentication with httpOnly best practices</li>
+          <li>Google OAuth 2.0 (Passport.js strategy)</li>
+          <li>2FA OTP verification codes for password recovery</li>
+          <li>Automated welcome emails on registration (Nodemailer)</li>
+          <li>bcrypt password hashing with salt rounds</li>
+          <li>Express rate limiting (general, auth, AI tiers)</li>
+          <li>Helmet.js security headers (XSS, CSP)</li>
+          <li>MongoDB injection sanitization (express-mongo-sanitize)</li>
+          <li>RBAC authorization middleware (Customer / Owner / Admin)</li>
+          <li>Onboarding role selector for new Google signups</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom:20px">🤖 AI Features (Google Gemini)</h3>
+        <ul class="feature-list">
+          <li>Global AI Travel Concierge with multi-turn conversations</li>
+          <li>Homestay-specific AI chatbot (contextual property data)</li>
+          <li>AI-generated property descriptions from bullet points</li>
+          <li>Smart review sentiment analysis & summarization</li>
+          <li>Context-aware trip planning assistant</li>
+          <li>Rate-limited AI endpoint (30 req / 15 min)</li>
+        </ul>
+        <div style="margin-top:24px;padding:16px;background:var(--surface-2);border-radius:var(--radius-sm);border:1px solid rgba(108,99,255,.1)">
+          <p style="font-size:11px;color:var(--accent-2);font-weight:600;margin-bottom:6px">AI MODEL</p>
+          <p style="font-size:14px;color:var(--text);font-weight:600">gemini-flash-latest</p>
+          <p style="font-size:11px;color:var(--text-dim);margin-top:4px">Google Generative AI SDK via @google/generative-ai</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">09 / 10</div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- SLIDE 10 — Live Links & Thank You -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<section class="slide" id="s10">
+  <div class="slide-inner">
+    <div class="thankyou-card">
+      <div class="badge" style="margin:0 auto 24px">🎉 Live & Deployed</div>
+      <h1><span>Thank You!</span></h1>
+      <p class="subtitle" style="margin:16px auto 0;text-align:center;max-width:500px">StayWise is live and ready for your review. Click the links below to explore the application.</p>
+      <div class="link-row" style="justify-content:center;margin-top:32px">
+        <a href="https://staywise-kappa.vercel.app" target="_blank" class="link-btn primary">🌐 Live App (Vercel)</a>
+        <a href="https://staywise-backend-cnwn.onrender.com" target="_blank" class="link-btn outline">🟣 Backend API (Render)</a>
+        <a href="https://github.com/ujjwal9034/AI-Powered-Homestay-Management-Assistant" target="_blank" class="link-btn outline">📦 GitHub Repository</a>
+        <a href="https://www.youtube.com/watch?v=GlfvBa0o__w" target="_blank" class="link-btn outline">🎬 Demo Video</a>
+      </div>
+      <div style="margin-top:48px;padding-top:32px;border-top:1px solid rgba(255,255,255,.06)">
+        <p style="font-size:16px;font-weight:700;color:var(--text)">Ujjwal Pratap Singh</p>
+        <p style="font-size:13px;color:var(--text-dim);margin-top:4px">TBI-26101231 • Summer Internship Final Evaluation</p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">10 / 10</div>
+</section>
+
+<!-- ─── Side Navigation Dots ─── -->
+<nav class="nav">
+  <a href="#s1" title="Title"></a><a href="#s2" title="Problem"></a><a href="#s3" title="Tech"></a><a href="#s4" title="Features"></a><a href="#s5" title="UI"></a><a href="#s6" title="API"></a><a href="#s7" title="Database"></a><a href="#s8" title="Architecture"></a><a href="#s9" title="Security"></a><a href="#s10" title="Thank You"></a>
+</nav>
+
+<script>
+// Highlight active nav dot on scroll
+const sections = document.querySelectorAll('.slide');
+const navDots = document.querySelectorAll('.nav a');
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      const idx = [...sections].indexOf(e.target);
+      navDots.forEach(d => d.classList.remove('active'));
+      if (navDots[idx]) navDots[idx].classList.add('active');
+    }
+  });
+}, { threshold: 0.5 });
+sections.forEach(s => observer.observe(s));
+</script>
+</body>
+</html>
